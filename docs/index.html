@@ -140,16 +140,19 @@ footer{padding:26px 5vw calc(26px + env(safe-area-inset-bottom,0px));border-top:
   <p>Don’t see your role? Send us your CV and tell us what you can build.</p>
 </section>
 
-<section action="https://formspree.io/f/xwpqdpwj" method="POST">
+<section id="contact">
   <p class="tg">Connect with us</p>
   <h2>Let’s talk.</h2>
   <p>Engineers, students, satellite makers, investors, mentors and partners are all welcome.</p>
-  <form id="f">
+  <form id="f" action="https://formspree.io/f/xwpqdpwj" method="POST">
     <input name="n" placeholder="Your name" required aria-label="Your name">
     <input name="e" type="email" placeholder="Your email" required aria-label="Your email">
     <select name="t" aria-label="I am"><option>Join the team</option><option>Partnership</option><option>Investment</option><option>Mentorship</option><option>Media</option><option>Other</option></select>
     <textarea name="m" placeholder="Your message" required aria-label="Your message"></textarea>
-    <button class="btn" style="margin:0;width:fit-content">Send email</button>
+    <!-- Optional hidden fields -->
+        <input type="hidden" name="_subject" value="New Contact Message - AironTech">
+        <input type="hidden" name="_next" value="https://airontech.github.io/thankyou.html">
+    <button type="submit" class="btn" style="margin:0;width:fit-content">Send email</button>
   </form>
   <div class="ct"><a href="mailto:founder@airontech.co">founder@airontech.co</a><span style="color:var(--dim)">Tamil Nadu, India</span></div>
 </section>
@@ -160,7 +163,6 @@ footer{padding:26px 5vw calc(26px + env(safe-area-inset-bottom,0px));border-top:
 <script>
 const $=id=>document.getElementById(id);
 $('hero-image').src=document.querySelector('.lg img').src;
-$('f').onsubmit=e=>{e.preventDefault();const f=e.target,s=encodeURIComponent('['+f.t.value+'] '+f.n.value),b=encodeURIComponent('Name: '+f.n.value+'\nEmail: '+f.e.value+'\nInterest: '+f.t.value+'\n\n'+f.m.value);location.href='mailto:founder@airontech.co?subject='+s+'&body='+b};
 try{
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const R=new THREE.WebGLRenderer({canvas:$('cv'),antialias:true}),S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(42,1,.1,600);
