@@ -130,7 +130,6 @@ form .btn{justify-self:start}
 .belt>div{display:flex;width:max-content;animation:belt 36s linear infinite}.belt:hover>div{animation-play-state:paused}@keyframes belt{to{transform:translateX(-25%)}}
 .belt ul{display:flex;flex:none}.belt li{width:clamp(200px,20vw,290px);padding-inline:clamp(14px,1.6vw,26px);text-align:center}
 .belt li div{height:96px;display:flex;align-items:center;justify-content:center}.belt img{display:block;height:auto;width:auto;max-width:100%;max-height:var(--h)}
-.belt span{display:block;margin-top:14px;color:var(--dim);font-size:14px;line-height:1.45}
 @media(prefers-reduced-motion:reduce){.belt>div{animation:none;width:auto}.belt ul{flex:1;flex-wrap:wrap;justify-content:center;gap:28px 0}.belt ul[aria-hidden]{display:none}}
 #end{position:relative;height:230vh;height:230svh}#end>i{position:absolute;left:0;width:1px;height:100vh;height:100svh;pointer-events:none}#end>i:first-child{top:0}#end>i:nth-child(2){bottom:0}
 .sky{position:sticky;top:0;height:100vh;height:100svh;padding:90px var(--gut) 40px;display:flex;flex-direction:column;justify-content:center;gap:20px;max-width:calc(40% + var(--gut))}.sky[hidden]{display:none}
@@ -183,18 +182,6 @@ footer a{color:#fff;display:inline-block;padding:10px 0}footer{align-items:cente
     <p>We are developing Project MIRA, a new kind of engine that helps satellites go farther with less fuel.</p>
     <div class="btns"><a class="btn" href="#missions">See the missions</a><a class="btn ghost" href="#careers">Join the team</a></div>
   </div>
-</section>
-
-<section id="backers" aria-labelledby="bh">
-  <h2 id="bh">Who is backing us</h2>
-  <div class="belt" id="belt"><div><ul>
-    <li><div><img src="assets/backers/drdo.webp" alt="DRDO" style="--h:78px"></div><span>Defence Research and Development Organisation</span></li>
-    <li><div><img src="assets/backers/iisc.webp" alt="Indian Institute of Science" style="--h:46px"></div><span>Indian Institute of Science, Bengaluru</span></li>
-    <li><div><img src="assets/backers/dcoe.webp" alt="D-CoE" style="--h:38px"></div><span>Design Centre of Excellence, IISc</span></li>
-    <li><div><img src="assets/backers/india2047.webp" alt="India 2047 Ventures" style="--h:84px"></div><span>Frontier tech incubator by Founder Startup House</span></li>
-    <li><div><img src="assets/backers/fsh.svg" alt="Founder Startup House" style="--h:40px"></div><span>Koramangala, Bengaluru</span></li>
-    <li><div><img src="assets/backers/dpiit.webp" alt="DPIIT Startup India" style="--h:46px"></div><span>Department for Promotion of Industry and Internal Trade</span></li>
-  </ul></div></div>
 </section>
 
 <section id="about" class="panel top" data-scene="about">
@@ -285,6 +272,18 @@ footer a{color:#fff;display:inline-block;padding:10px 0}footer{align-items:cente
     <li><a data-role="mechanical" href="mailto:founder@airontech.co?subject=Application%3A%20Mechanical%20Engineer"><h4>Mechanical Engineer</h4><span>Structures, thermal design, vacuum systems</span><b>Apply</b></a></li>
     <li><a data-role="simulation" href="mailto:founder@airontech.co?subject=Application%3A%20Simulation%20Engineer"><h4>Simulation Engineer</h4><span>COMSOL, MATLAB, flow, plasma and magnetic models</span><b>Apply</b></a></li>
   </ul>
+</section>
+
+<section id="backers" aria-labelledby="bh">
+  <h2 id="bh">Who is backing us</h2>
+  <div class="belt" id="belt"><div><ul>
+    <li><div><img src="assets/backers/drdo.webp" alt="DRDO" style="--h:78px"></div></li>
+    <li><div><img src="assets/backers/iisc.webp" alt="Indian Institute of Science" style="--h:46px"></div></li>
+    <li><div><img src="assets/backers/dcoe.webp" alt="D-CoE" style="--h:38px"></div></li>
+    <li><div><img src="assets/backers/india2047.webp" alt="India 2047 Ventures" style="--h:84px"></div></li>
+    <li><div><img src="assets/backers/fsh.svg" alt="Founder Startup House" style="--h:40px"></div></li>
+    <li><div><img src="assets/backers/dpiit.webp" alt="DPIIT Startup India" style="--h:46px"></div></li>
+  </ul></div></div>
 </section>
 
 <section id="contact" class="panel top" data-scene="contact">
