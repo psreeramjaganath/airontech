@@ -163,6 +163,37 @@ footer a{color:#fff;display:inline-block;padding:10px 0}footer{align-items:cente
  .step .live{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:12px;max-width:460px;margin-top:4px;padding-top:14px}.step .live>div{display:flex;flex-direction:column;justify-content:space-between}.step .live dt{font-size:13px;line-height:1.3;max-width:8em}
 }
 @media(max-width:480px){form{grid-template-columns:1fr}}
+/* Phones only: larger text, and room for each planet to be seen whole */
+@media(max-width:760px) and (orientation:portrait){
+ body{font-size:19px}h1{font-size:clamp(38px,11vw,54px)}h2{font-size:clamp(34px,9.6vw,48px)}h3{font-size:24px}
+ .panel p,#top .copy p,#impact p,#careers p,.status p{font-size:19px;line-height:1.5}
+ .btn{font-size:17px;min-height:54px;padding:0 18px}nav a{font-size:28px}
+ #top,#missions,#moon,#mars{padding-top:calc(76px + 80vw);padding-bottom:40px}
+ #top::before,#missions::before,#moon::before,#mars::before{display:none}
+ #about{padding-bottom:calc(92vw + 24px);min-height:0}
+ #tech .step{min-height:100svh;padding-top:calc(76px + 58vw);background:linear-gradient(transparent calc(76px + 46vw),rgba(0,0,0,.93) calc(76px + 57vw))}
+ #tech .step p{font-size:18px}#tech .step .fine,#roadmap .note,.fine{font-size:16px}
+ .size span{font-size:17px}.size button{font-size:16px;min-height:48px}
+ .step .live{display:block;padding-top:0;max-width:none}.step .live>div{flex-direction:row;align-items:center;gap:16px;min-height:46px;border-bottom:1px solid var(--line)}.step .live dt{font-size:17px;max-width:none}
+ .live dt{font-size:17px}.live dd{font-size:24px}
+ #roadmap p,#roadmap li p,#careers li span{font-size:18px;line-height:1.45}#careers h3{font-size:20px}#careers li b{font-size:18px}
+ form label{font-size:18px}input,select,textarea{font-size:18px}
+ .belt li{width:62vw}.belt li div{height:112px}.belt img{max-height:calc(var(--h)*1.25)}
+ .sky{padding:76px var(--gut) 20px;gap:10px}.sky h2{font-size:clamp(30px,8.6vw,40px)}.sky p{font-size:17px;line-height:1.4}
+ .orbits button{font-size:18px}.orbits small{font-size:16px}
+ footer{font-size:17px}
+ #apply form label,#apply legend,#apply .opt{font-size:18px}#apply small,#apply .fine{font-size:16px}#apply h2{font-size:26px}#apply .close{font-size:17px}
+}
+/* Phones held sideways */
+@media(max-height:500px) and (max-width:960px) and (orientation:landscape){
+ .fine,#tech .step .fine,#roadmap .fine,.step .live dt,.live dt,.size span,.size button,.orbits small{font-size:16px}
+ #roadmap li p,#careers li span,.sky p,footer,form label,.orbits button{font-size:17px}
+ #roadmap .note{font-size:16px}.size button{padding-left:6px;padding-right:6px}
+ #apply small,#apply .fine{font-size:16px}
+ #top .copy,#missions .copy,#moon .copy,#mars .copy,#tech .step{max-width:52%}#missions::before,#moon::before,#mars::before{display:none}
+ .sky{max-width:calc(48% + var(--gut));padding:66px var(--gut) 10px;justify-content:center;gap:6px}.sky h2{font-size:26px}.sky h2 br{display:none}.sky p{font-size:16px;line-height:1.35}.orbits button{min-height:36px;padding:2px 0}
+ #top h1{font-size:36px}.size button{white-space:nowrap}.size{grid-template-columns:repeat(3,1fr) 1.25fr}
+}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 </head>
@@ -524,7 +555,25 @@ let keys=[],hw=1,hh=1,W=0,H=0;
 function measure(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();hh=10*Math.tan(10*rad);hw=hh*cam.aspect;tu.s.value=Math.min(1.4,H/800);
   const tone={end:[1,0],geo:[1,1]};const lay=W<=760||W/H<=.8?TALL:WIDE;keys=[];
   for(const s of secs){const t=s.getBoundingClientRect().top+scrollY,h=s.offsetHeight,L=lay[s.dataset.scene],st={};for(const b in bodies)st[b]=L[b]||HIDE[b];if(s.dataset.scene==='geo'&&lay===WIDE)st.earth=[.37,0,Math.min(.16,cam.aspect*.088)];
-    const a=h>H*1.25?t:t+h/2-H/2,z=h>H*1.25?t+h-H:a;const w=tone[s.dataset.scene]||[0,0];keys.push([Math.max(0,a),st,w]);if(z>a)keys.push([z,st,w])}}
+    const a=h>H*1.25?t:t+h/2-H/2,z=h>H*1.25?t+h-H:a;const w=tone[s.dataset.scene]||[0,0];if(H<=500&&W<=960&&W>H){const n=s.dataset.scene,c=1-(66+H)/H,k=(H-66)/H/1.1;   // phone held sideways: whole planet beside the text, or none
+      const b={hero:'earth',earth:'earth',moon:'moon',mars:'mars'}[n];
+      if(b)st[b]=[.56,c,k];else if(n==='end')st.earth=[.5,c,k*.94];else if(n==='geo')st.earth=[.5,c,k/6];
+      else if(n==='tech')st.mira=[.5,c,.3];else{st.earth=HIDE.earth;st.mars=HIDE.mars}
+      if(n==='mars')st.moon=[.56,2.8,k];if(n==='roadmap')st.mars=[.56,2.8,k]}
+    if(W<=760&&H>W){phoneKeys(s,t,h,a,z,st,w);continue}
+    keys.push([Math.max(0,a),st,w]);if(z>a)keys.push([z,st,w])}}
+// Phones: put the whole planet in the free space beside the text. fit() takes the top and bottom of that space in pixels.
+function phoneKeys(s,t,h,a,z,st,w){const n=s.dataset.scene,add=(y,o)=>keys.push([Math.max(0,y),{...st,...o},w]),head=70;
+  const fit=(top,bot,wide=1.07,tall=1.07)=>[0,1-(top+bot)/H,Math.max(.02,Math.min(W/H*.96/wide,(bot-top)/H/tall))];
+  const body={hero:'earth',earth:'earth',moon:'moon',mars:'mars'}[n];
+  if(body){const y=Math.max(0,a);return add(y,{[body]:fit(head,s.querySelector('.copy').getBoundingClientRect().top+scrollY-y-8)})}
+  if(n==='about'){const e=s.lastElementChild.getBoundingClientRect().bottom+scrollY,y=t+h-H;const f=fit(Math.max(head,e-y+8),H-8);if(y>t+20)add(t,{earth:[0,f[1]-2*(y-t)/H,f[2]]});return add(Math.max(t,y),{earth:f})}
+  if(n==='tech'){const m={mira:[-.1,1-2*(head+W*.29)/H,W/H*.31]};add(a,m);return add(z,m)}
+  if(n==='end'||n==='geo'){const k=$('sky'),q=k.hidden?H*.55:k.querySelector('h2').offsetTop-6;
+    if(n==='end')return add(a,{earth:fit(head,q,1.16,1.16)});
+    const f=document.querySelector('footer').offsetHeight;const g=fit(head,q,6.9,4.6);add(a,{earth:g});
+    return add(a+f,{earth:q-f-head>170?fit(head,q-f,6.9,4.6):[0,g[1]+2*f/H,g[2]]})}
+  const off={earth:HIDE.earth,mars:HIDE.mars};add(a,off);if(z>a)add(z,off)}
 addEventListener('resize',measure);new ResizeObserver(measure).observe(document.body);measure();document.fonts?.ready.then(measure);
 
 /* ---------- Active satellites ---------- */
@@ -553,7 +602,7 @@ async function loadSats(){const f=await satFile(),base=f.getFloat64(0,true),now=
   const box=$('orbits');ORBITS.forEach(([n,s,col],i)=>{const u=document.createElement('button');u.type='button';u.style.setProperty('--c',col);u.setAttribute('aria-pressed','false');
     u.innerHTML=`<span>${n}<small>${s}</small></span><b>${nf(count[i])}</b>`;
     u.onclick=()=>{const on=sat.pick.value!==i;sat.pick.value=on?i:-1;box.classList.toggle('pick',on);[...box.children].forEach((x,j)=>x.setAttribute('aria-pressed',on&&j===i))};box.append(u)});
-  $('sky').hidden=false}
+  $('sky').hidden=false;measure()}
 const satG=new THREE.Group();EF.add(satG);
 new IntersectionObserver((v,o)=>{if(v.some(x=>x.isIntersecting)){o.disconnect();loadSats().catch(()=>{})}},{rootMargin:'150% 0px'}).observe($('end'));
 
