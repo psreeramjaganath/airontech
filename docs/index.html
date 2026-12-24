@@ -509,7 +509,11 @@ async function loadEarth(){const W=small?2048:4096,sat='VIIRS_NOAA20_CorrectedRe
 async function tiles(path,mesh){const c=document.createElement('canvas');c.width=2048;c.height=1024;const g=c.getContext('2d');g.fillStyle='#777';g.fillRect(0,0,2048,1024);let good=0;
   await Promise.all(Array.from({length:32},(_,i)=>{const x=i%8,y=i>>3;return img(`https://trek.nasa.gov/tiles/${path}/1.0.0/default/default028mm/2/${y}/${x}.jpg`).then(t=>{g.drawImage(t,x*256,y*256,256,256);good++}).catch(()=>{})}));
   if(good>24){mesh.material.uniforms.map.value=toTex(c);mesh.material.uniforms.has.value=1}else mesh.material.uniforms.bump.value=0}
-loadEarth().finally(()=>{tiles('Moon/EQ/LRO_WAC_Mosaic_Global_303ppd_v02',moon);tiles('Mars/EQ/Mars_Viking_MDIM21_ClrMosaic_global_232m',mars)});
+// Mars: public-domain NASA/USGS Viking colour mosaic, kept with the site at full sharpness and graded to rust
+async function marsMap(){const u=mars.material.uniforms;for(const f of small||R.capabilities.maxTextureSize<6144?['mars-small']:['mars','mars-small'])
+  try{u.map.value=toTex(await img(`assets/${f}.webp`));u.px.value.set(1/3072,1/1536);u.has.value=1;return}catch{}
+  u.bump.value=0}
+loadEarth().finally(()=>{tiles('Moon/EQ/LRO_WAC_Mosaic_Global_303ppd_v02',moon);marsMap()});
 
 /* ---------- Where everything sits in each section: [x, y, radius] in half-screens ---------- */
 const HIDE={earth:[0,-4.2,1.6],moon:[3,0,.7],mars:[3.4,0,1],mira:[3.2,0,.36]};
