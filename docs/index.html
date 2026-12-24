@@ -378,6 +378,7 @@ document.querySelectorAll('main>section').forEach(s=>io.observe(s))}
 <script type="module">
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {satellite} from './assets/satellite.js?1';
 const $=id=>document.getElementById(id),rad=Math.PI/180,V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,small=Math.min(screen.width,innerWidth)<760;
 
@@ -484,6 +485,8 @@ const AG=new THREE.Group(),AT=new THREE.Group();AT.rotation.z=-.4;AT.add(mars);c
 
 const glow=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,255,255,.45)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
 const spr=(col,s)=>{const x=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:col,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));x.scale.setScalar(s);return x};
+
+const moonSat=satellite(R,MG,SUN,1,small),marsSat=satellite(R,AG,marsSun,-1,small);
 
 /* ---------- Concept thruster, cut open ---------- */
 const TG=new THREE.Group(),TR=new THREE.Group(),TB=new THREE.Group();S.add(TG);TG.add(TR);TR.add(TB);TB.rotation.z=-Math.PI/2;TB.position.x=-.35;
@@ -649,7 +652,9 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-prev)/10
   const h=e(-.7),x=e(.3),c=e(1.2),n=x-.45*c,a=.6*h+.1*x+.3*c;tu.heat.value=h;tu.ion.value=n;tu.acc.value=a;tu.t.value+=dt*go*(.12+.12*h+.2*a);
   hot.emissiveIntensity=h*.1;rodM.emissiveIntensity=.15*h+.95*x;core.material.color.setRGB(lerp(1,.45,n),lerp(.45,.62,n),lerp(.14,1,n)).multiplyScalar(h);core.scale.setScalar(.7+.35*n+.3*a+(go?.04*Math.sin(now*.02):0));field.opacity=x*.45;
   TR.rotation.set(.22,-.5+.1*Math.sin(time*.25)-.12*(s-1),0);
-  R.render(S,cam)}
+  R.render(S,cam);
+  const near=(g,a,b)=>1-ease(Math.min(1,Math.max(0,(Math.abs(g.position.x/hw)-a)/b)));
+  moonSat(dt*go,cam,near(MG,.7,.5));marsSat(dt*go,cam,near(AG,.56,.3))}
 requestAnimationFrame(frame);
 </script>
 </body>
