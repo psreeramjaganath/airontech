@@ -66,7 +66,7 @@ function model(env){const G=new THREE.Group(),std=(o)=>new THREE.MeshStandardMat
 export function satellite(R,planet,sun,side,small){const S=new THREE.Scene(),env=surroundings(R),craft=model(env),L=new THREE.DirectionalLight(0xfff3e4,8),fill=new THREE.HemisphereLight(0xffffff,0x000000,0);
   R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
   L.castShadow=true;L.shadow.mapSize.set(1024,1024);L.shadow.bias=-.0006;L.shadow.normalBias=.004;S.add(craft,L,L.target);
-  const size=(small?.28:.26)/6.8,RO=1.12,tilt=.45,lean=side*(small?.9:.6),X=V(Math.cos(lean),Math.sin(lean),0),Y=V(-Math.sin(lean)*Math.sin(tilt),Math.cos(lean)*Math.sin(tilt),-Math.cos(tilt)),pos=V(),d=V();
+  const size=(small?.11:.085)/6.8,RO=1.12,tilt=.45,lean=side*(small?.9:.6),X=V(Math.cos(lean),Math.sin(lean),0),Y=V(-Math.sin(lean)*Math.sin(tilt),Math.cos(lean)*Math.sin(tilt),-Math.cos(tilt)),pos=V(),d=V();
   const mats=new Set;craft.traverse(o=>o.material&&mats.add(o.material));mats.forEach(m=>m.userData.k=m.envMapIntensity);
   let t=0,a=-2.1;
   return(dt,cam,show)=>{if(!planet.visible||show<.01){t=0;a=-2.1;return}
