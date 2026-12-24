@@ -1,9 +1,10 @@
-# Once a day: download the public list of active satellites and publish it to the "satellites" branch,
-# where the website reads it. CelesTrak asks for at most one download per update, so there is no retry.
+# Keeps the satellite list about a day old: download the public list of active satellites and publish it to the "satellites" branch,
+# where the website reads it. CelesTrak asks for at most one download per update, so a run
+# stops early when the saved list is under 20 hours old. The later runs only matter if an earlier one failed.
 name: Update satellites
 on:
   schedule:
-    - cron: '23 1 * * *'
+    - cron: '23 1,7,13,19 * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -14,9 +15,17 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: curl -fsS --compressed --max-time 120 -o active.csv 'https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv'
-      - run: mkdir out && node tools/satellites.mjs active.csv out/satellites.bin
+      - id: age
+        name: Check the age of the saved list
+        run: |
+          last=$(git fetch -q --depth=1 origin satellites && git log -1 --format=%ct FETCH_HEAD || echo 0)
+          [ $(( $(date +%s) - last )) -lt 72000 ] && echo fresh=yes >> "$GITHUB_OUTPUT" || echo fresh=no >> "$GITHUB_OUTPUT"
+      - if: steps.age.outputs.fresh == 'no'
+        run: curl -fsS --compressed --max-time 120 -o active.csv 'https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv'
+      - if: steps.age.outputs.fresh == 'no'
+        run: mkdir out && node tools/satellites.mjs active.csv out/satellites.bin
       - name: Publish
+        if: steps.age.outputs.fresh == 'no'
         run: |
           cd out
           git init -q -b satellites
