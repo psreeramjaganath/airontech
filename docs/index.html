@@ -449,17 +449,17 @@ void main(){vec3 N=normalize(n),E=normalize(cameraPosition-p);float l=dot(N,sun)
  gl_FragColor=vec4(o,1.);
  #include <colorspace_fragment>
 }`);
-const rock=(amb,tint)=>planet({map:{value:blank},has:{value:0},px:{value:new THREE.Vector2(1/2048,1/1024)},bump:{value:0}},`uniform sampler2D map;uniform vec3 sun;uniform float has,bump;uniform vec2 px;varying vec2 u;varying vec3 n,p;
+const rock=(amb,tint,relief='1.',light='max(l,0.)')=>planet({map:{value:blank},has:{value:0},px:{value:new THREE.Vector2(1/2048,1/1024)},bump:{value:0}},`uniform sampler2D map;uniform vec3 sun;uniform float has,bump;uniform vec2 px;varying vec2 u;varying vec3 n,p;
 float h(vec2 q){return dot(texture2D(map,q).rgb,vec3(.333));}
 void main(){vec3 N=normalize(n);vec3 U=normalize(cross(vec3(0.,1.,0.),N)),W=cross(N,U);
  float dx=h(u+vec2(px.x,0.))-h(u-vec2(px.x,0.)),dy=h(u+vec2(0.,px.y))-h(u-vec2(0.,px.y));
- N=normalize(N-bump*(dx*U+dy*W));
+ N=normalize(N-bump*(${relief})*(dx*U+dy*W));
  vec3 c=mix(vec3(${tint})*.5,texture2D(map,u).rgb*vec3(${tint}),has);
- float l=dot(N,sun);gl_FragColor=vec4(c*(${amb}+max(l,0.)*1.9),1.);
+ float l=dot(N,sun);gl_FragColor=vec4(c*(${amb}+${light}*1.9),1.);
  #include <colorspace_fragment>
 }`);
-const moon=rock('.012','1.,.98,.95'),mars=rock('.012','1.05,.92,.84');
-moon.material.uniforms.bump.value=2.2;mars.material.uniforms.bump.value=1.4;
+const moon=rock('.012','1.,.98,.95'),mars=rock('.012','1.2,1.05,.92','smoothstep(-.05,.5,dot(N,sun))','(.93*pow(smoothstep(-.22,1.05,l),1.25))');
+moon.material.uniforms.bump.value=2.2;mars.material.uniforms.bump.value=.4;
 
 // Earth sits in a frame whose +Y is the pole and +X faces the Sun's meridian
 const sun0=sunNow(),EF=new THREE.Group(),EG=new THREE.Group();
@@ -467,10 +467,33 @@ const sun0=sunNow(),EF=new THREE.Group(),EG=new THREE.Group();
  const X=SUN.clone().addScaledVector(N,-SUN.dot(N)).normalize(),Z=X.clone().cross(N);EF.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,N,Z))}
 EF.add(earth);EG.add(EF,halo('#3f8cff',1.05,3.6));S.add(EG);
 const MG=new THREE.Group();moon.rotation.z=.05;MG.add(moon);S.add(MG);
-const AG=new THREE.Group(),AT=new THREE.Group();AT.rotation.z=-.4;AT.add(mars);const marsHalo=halo('#a8583a',1.025,3.4),marsSun=SUN.clone();marsHalo.material.uniforms.sun.value=mars.material.uniforms.sun.value=marsSun;AG.add(AT,marsHalo);S.add(AG);
+const AG=new THREE.Group(),AT=new THREE.Group();AT.rotation.z=-.4;AT.add(mars);const marsHalo=halo('#e08a5c',1.035,3.2),marsSun=SUN.clone();marsHalo.material.uniforms.sun.value=mars.material.uniforms.sun.value=marsSun;AG.add(AT,marsHalo);S.add(AG);
 
 const glow=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,255,255,.45)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
 const spr=(col,s)=>{const x=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:col,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));x.scale.setScalar(s);return x};
+
+/* ---------- One satellite circling the Moon and one circling Mars ---------- */
+function orbiter(parent,tilt,start){const plane=new THREE.Group(),arm=new THREE.Group(),craft=new THREE.Group(),RO=1.32;plane.rotation.set(-1.28,0,0);
+  const lean=new THREE.Group();lean.rotation.z=tilt;lean.add(plane);plane.add(arm);arm.add(craft);parent.add(lean);
+  const mat=(col,cells)=>new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{sun:{value:SUN},c:{value:new THREE.Color(col)}},vertexShader:vs,
+    fragmentShader:`uniform vec3 sun,c;varying vec2 u;varying vec3 n,p;void main(){vec3 N=normalize(n),E=normalize(cameraPosition-p);if(dot(N,E)<0.)N=-N;vec3 k=c;
+      ${cells?'vec2 g=abs(fract(u*vec2(4.,2.))-.5);k=mix(k,vec3(.55,.62,.7),smoothstep(.44,.48,max(g.x,g.y)));':''}
+      float s=pow(max(dot(N,normalize(sun+E)),0.),24.);gl_FragColor=vec4(k*(.42+1.1*max(dot(N,sun),0.))+s*.5,1.);
+      #include <colorspace_fragment>
+}`});
+  const gold=mat('#d9a441'),white=mat('#e8ebef'),blue=mat('#1d4f9e',1),add=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);craft.add(o);return o};
+  // x points away from the planet, y along the flight path, z along the solar wings
+  add(new THREE.BoxGeometry(.05,.062,.05),gold,0,0,0);add(new THREE.BoxGeometry(.052,.012,.052),white,0,.02,0);
+  add(new THREE.CylinderGeometry(.0035,.0035,.27,8),white,0,0,0).rotation.x=Math.PI/2;
+  for(const s of[-1,1]){const w=add(new THREE.PlaneGeometry(.105,.056),blue,0,0,s*.092);w.rotation.set(0,Math.PI/2,.5)}
+  add(new THREE.SphereGeometry(.03,24,12,0,Math.PI*2,0,1.1),white,-.052,0,0).rotation.z=-Math.PI/2;
+  add(new THREE.CylinderGeometry(.008,.014,.018,16),white,0,-.04,0);
+  const jet=spr(0x6fb0ff,.075);jet.position.y=-.056;craft.add(jet);craft.position.x=RO;
+  const u={a:{value:1}},trail=new THREE.Mesh(new THREE.TorusGeometry(RO,small?.0045:.0028,6,240),new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:u,
+    vertexShader:'varying float k;void main(){k=uv.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform float a;varying float k;void main(){gl_FragColor=vec4(.8,.9,1.,a*(.14+.8*pow(k,3.)));}'}));arm.add(trail);
+  return(t,show)=>{lean.visible=show>.01;arm.rotation.z=start+t;u.a.value=show;craft.scale.setScalar((small?1.55:1.15)*Math.max(show,.001))}}
+const moonSat=orbiter(MG,.62,3.6),marsSat=orbiter(AG,-.62,3.9);
 
 /* ---------- Concept thruster, cut open ---------- */
 const TG=new THREE.Group(),TR=new THREE.Group(),TB=new THREE.Group();S.add(TG);TG.add(TR);TR.add(TB);TB.rotation.z=-Math.PI/2;TB.position.x=-.35;
@@ -548,16 +571,17 @@ loadEarth().finally(()=>{tiles('Moon/EQ/LRO_WAC_Mosaic_Global_303ppd_v02',moon);
 
 /* ---------- Where everything sits in each section: [x, y, radius] in half-screens ---------- */
 const HIDE={earth:[0,-4.2,1.6],moon:[3,0,.7],mars:[3.4,0,1],mira:[3.2,0,.36]};
-const WIDE={hero:{earth:[.56,-.1,.84]},about:{earth:[0,-2.3,2]},tech:{mira:[.4,.02,.36]},earth:{earth:[.45,0,.68]},moon:{moon:[.46,0,.74]},mars:{mars:[.6,-.05,1]},roadmap:{mars:[1.2,0,1.5]},careers:{},impact:{earth:[0,-2.5,2]},contact:{earth:[0,-1.72,.9]},end:{earth:[.4,0,.66]},geo:{earth:[.37,0,.17]}};
+const WIDE={hero:{earth:[.56,-.1,.84]},about:{earth:[0,-2.3,2]},tech:{mira:[.4,.02,.36]},earth:{earth:[.45,0,.68]},moon:{moon:[.47,-.03,.74]},mars:{mars:[.47,-.03,.74]},roadmap:{mars:[1.2,0,1.5]},careers:{},impact:{earth:[0,-2.5,2]},contact:{earth:[0,-1.72,.9]},end:{earth:[.4,0,.66]},geo:{earth:[.37,0,.17]}};
 const TALL={hero:{earth:[.3,.34,.44]},about:{earth:[0,-1.72,1.1]},tech:{mira:[-.15,.47,.14]},earth:{earth:[0,.4,.31]},moon:{moon:[0,.4,.34]},mars:{mars:[.25,.38,.44]},roadmap:{mars:[.3,-2.06,1.1]},careers:{},impact:{earth:[0,-1.85,1.1]},contact:{earth:[0,-1.5,.5]},end:{earth:[0,.4,.33]},geo:{earth:[0,.42,.062]}};
 const bodies={earth:EG,moon:MG,mars:AG,mira:TG},secs=[...document.querySelectorAll('[data-scene]')];
 let keys=[],hw=1,hh=1,W=0,H=0;
 function measure(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();hh=10*Math.tan(10*rad);hw=hh*cam.aspect;tu.s.value=Math.min(1.4,H/800);
   const tone={end:[1,0],geo:[1,1]};const lay=W<=760||W/H<=.8?TALL:WIDE;keys=[];
-  for(const s of secs){const t=s.getBoundingClientRect().top+scrollY,h=s.offsetHeight,L=lay[s.dataset.scene],st={};for(const b in bodies)st[b]=L[b]||HIDE[b];if(s.dataset.scene==='geo'&&lay===WIDE)st.earth=[.37,0,Math.min(.16,cam.aspect*.088)];
+  for(const s of secs){const t=s.getBoundingClientRect().top+scrollY,h=s.offsetHeight,L=lay[s.dataset.scene],st={};for(const b in bodies)st[b]=L[b]||HIDE[b];if(lay===WIDE)for(const b of['moon','mars'])if(s.dataset.scene===b)st[b]=[.47,-.03,Math.min(.74,cam.aspect*.42)];   // room for the orbit
+    if(s.dataset.scene==='geo'&&lay===WIDE)st.earth=[.37,0,Math.min(.16,cam.aspect*.088)];
     const a=h>H*1.25?t:t+h/2-H/2,z=h>H*1.25?t+h-H:a;const w=tone[s.dataset.scene]||[0,0];if(H<=500&&W<=960&&W>H){const n=s.dataset.scene,c=1-(66+H)/H,k=(H-66)/H/1.1;   // phone held sideways: whole planet beside the text, or none
       const b={hero:'earth',earth:'earth',moon:'moon',mars:'mars'}[n];
-      if(b)st[b]=[.56,c,k];else if(n==='end')st.earth=[.5,c,k*.94];else if(n==='geo')st.earth=[.5,c,k/6];
+      if(b)st[b]=[.56,c,b==='earth'?k:Math.min(k,cam.aspect*.36)];else if(n==='end')st.earth=[.5,c,k*.94];else if(n==='geo')st.earth=[.5,c,k/6];
       else if(n==='tech')st.mira=[.5,c,.3];else{st.earth=HIDE.earth;st.mars=HIDE.mars}
       if(n==='mars')st.moon=[.56,2.8,k];if(n==='roadmap')st.mars=[.56,2.8,k]}
     if(W<=760&&H>W){phoneKeys(s,t,h,a,z,st,w);continue}
@@ -566,7 +590,7 @@ function measure(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);cam.aspect=W/
 function phoneKeys(s,t,h,a,z,st,w){const n=s.dataset.scene,add=(y,o)=>keys.push([Math.max(0,y),{...st,...o},w]),head=70;
   const fit=(top,bot,wide=1.07,tall=1.07)=>[0,1-(top+bot)/H,Math.max(.02,Math.min(W/H*.96/wide,(bot-top)/H/tall))];
   const body={hero:'earth',earth:'earth',moon:'moon',mars:'mars'}[n];
-  if(body){const y=Math.max(0,a);return add(y,{[body]:fit(head,s.querySelector('.copy').getBoundingClientRect().top+scrollY-y-8)})}
+  if(body){const y=Math.max(0,a);return add(y,{[body]:fit(head,s.querySelector('.copy').getBoundingClientRect().top+scrollY-y-8,...(body==='earth'?[]:[1.16,1.07]))})}
   if(n==='about'){const e=s.lastElementChild.getBoundingClientRect().bottom+scrollY,y=t+h-H;const f=fit(Math.max(head,e-y+8),H-8);if(y>t+20)add(t,{earth:[0,f[1]-2*(y-t)/H,f[2]]});return add(Math.max(t,y),{earth:f})}
   if(n==='tech'){const m={mira:[-.1,1-2*(head+W*.29)/H,W/H*.31]};add(a,m);return add(z,m)}
   if(n==='end'||n==='geo'){const k=$('sky'),q=k.hidden?H*.55:k.querySelector('h2').offsetTop-6;
@@ -628,6 +652,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-prev)/10
   sat.a.value=lerp(A[2][0],B[2][0],k);satTilt=lerp(A[2][1],B[2][1],k)*TIP;EG.rotation.x=satTilt;SUN.copy(sunBase).applyAxisAngle(XA,satTilt);
   {const w=dt*go*lerp(.025,RATE,sat.a.value);spin+=w;sat.t.value=spin/7.2921e-5;satG.visible=sat.a.value>.01;satG.rotation.y=turn.earth}
   earth.rotation.y=-sun0.lon+spin+turn.earth;moon.rotation.y=time*.03+turn.moon-1.4;mars.rotation.y=time*.04+turn.mars;
+  moonSat(time*.32,1-ease(Math.min(1,Math.max(0,(MG.position.x/hw-.7)/.5))));marsSat(time*.26,1-ease(Math.min(1,Math.max(0,(AG.position.x/hw-.56)/.25))));
   stars.rotation.y=time*.002+y0*.00002;stars.rotation.x=y0*.00004;
   for(const u in fade)eu[u].value+=(fade[u]-eu[u].value)*Math.min(1,dt*2);
   // engine: chemical (orange), then xenon (blue), then both as you scroll
