@@ -431,10 +431,12 @@ const blank=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);blank.needsUp
 const ball=new THREE.SphereGeometry(1,128,96);
 function planet(uniforms,fs){const m=new THREE.ShaderMaterial({uniforms:{sun:{value:SUN},...uniforms},vertexShader:vs,fragmentShader:fs+'\n'});return new THREE.Mesh(ball,m)}
 
-const eu={day:{value:blank},base:{value:blank},night:{value:blank},hd:{value:0},hb:{value:0},hn:{value:0},t:{value:0}};
+const eu={day:{value:blank},base:{value:blank},night:{value:blank},hd:{value:0},hb:{value:0},hn:{value:0},t:{value:0},city:{value:1}};
 // The clouds come from the newest satellite picture: wherever it is brighter than the clear-sky map of the same place, that is cloud.
 // They drift over the ground, and two overlapping copies bend slowly along the winds so the pattern keeps changing.
-const earth=planet(eu,`uniform sampler2D day,base,night;uniform vec3 sun;uniform float hd,hb,hn,t;varying vec2 u;varying vec3 n,p;
+// Seen mostly from the night side: gold city lights, dark land, moonlit clouds, and a thin haze that brightens towards the sunrise.
+const ES=V(.36,.36,-.86).normalize();
+const earth=planet({...eu,sun:{value:ES}},`uniform sampler2D day,base,night;uniform vec3 sun;uniform float hd,hb,hn,t,city;varying vec2 u;varying vec3 n,p;
 const vec3 Y=vec3(.3,.55,.15);
 vec4 sky(vec2 q){vec3 d=texture2D(day,q).rgb;float g=dot(d,Y),s=dot(texture2D(base,q).rgb,Y),a=clamp((g-s*1.15-.03)/max(.8-s,.3),0.,1.);
  return vec4(vec3(.98,.99,1.)*max(g-s*(1.-a),0.)*smoothstep(0.,.06,a),a);} // the cloud's own light, without the colour of the ground it was over
@@ -449,10 +451,14 @@ void main(){vec3 N=normalize(n);float l=dot(N,sun);
  c=mix(c,b*(1.-k.a)+pow(k.rgb,vec3(1.1))*1.12,hd*hb);
  float t=smoothstep(-.08,.3,l);
  vec3 lit=c*(.12+1.08*max(l,0.))*t;
- lit+=c*vec3(.3,.12,.05)*smoothstep(-.1,.03,l)*(1.-smoothstep(.03,.25,l))*.5;
- vec3 q=texture2D(night,u).rgb;float g=max(q.r-.03,0.);
- vec3 lights=vec3(1.,.68,.36)*g*2.6*hn+vec3(.0015);
- vec3 o=lit+lights*(1.-smoothstep(-.16,.06,l));
+ lit+=c*vec3(.3,.12,.05)*smoothstep(-.1,.03,l)*(1.-smoothstep(.03,.25,l))*.35;
+ float dark=1.-smoothstep(-.2,.06,l),cl=dot(k.rgb,Y)*hd*hb;
+ float g=max(texture2D(night,u).r-.03,0.),h=max(texture2D(night,u,3.5).r-.03,0.);                 // the lights, and a soft bloom around them
+ vec3 lights=(mix(vec3(1.,.6,.2),vec3(1.,.9,.66),smoothstep(.25,.8,g))*g*3.4+vec3(1.,.55,.18)*h*.5)*(1.-cl*.75)*hn*city;
+ float bl=dot(b,Y);vec3 land=mix(vec3(bl),b,.45)*vec3(.021,.0195,.018)+vec3(.0012,.0026,.0052)+cl*vec3(.027,.033,.044);
+ vec3 o=lit+(lights+land)*dark;
+ float rim=1.-max(dot(N,normalize(cameraPosition-p)),0.),s=smoothstep(-.55,.75,l);
+ o+=mix(vec3(.05,.1,.17),vec3(.3,.42,.62),s)*(pow(rim,3.)*(.1+.9*s*s)+pow(rim,9.)*.25);
  gl_FragColor=vec4(o,1.);
  #include <colorspace_fragment>
 }`);
@@ -485,13 +491,24 @@ const sun0=sunNow(),EF=new THREE.Group(),EG=new THREE.Group();
 {const up=V(0,1,0),U=up.addScaledVector(SUN,-SUN.y).normalize(),N=SUN.clone().multiplyScalar(Math.sin(sun0.dec)).addScaledVector(U,Math.cos(sun0.dec)).normalize();
  const X=SUN.clone().addScaledVector(N,-SUN.dot(N)).normalize(),Z=X.clone().cross(N);EF.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,N,Z))}
 EF.add(earth);EG.add(EF);S.add(EG);
+// A thin shell of air just above the ground, and the Sun coming up behind the edge
+const air=new THREE.Mesh(ball,new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{sun:{value:ES},c:{value:EG.position},r:{value:1}},vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+  fragmentShader:`uniform vec3 sun,c;uniform float r;varying vec3 p;void main(){vec3 v=normalize(p-cameraPosition),q=c-cameraPosition;q=v*dot(q,v)-q;float h=max(length(q)/r-1.,0.),s=smoothstep(-.5,.6,dot(normalize(q),sun));
+  gl_FragColor=vec4(mix(vec3(.2,.27,.36),mix(vec3(.62,.76,.95),vec3(.38,.42,.85),smoothstep(0.,.018,h)),s)*exp(-h/mix(.004,.0085,s))*mix(.35,.85,s)*smoothstep(.055,.03,h),1.);}`}));
+air.scale.setScalar(1.06);EG.add(air);
+const flare=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,uniforms:{a:{value:0}},vertexShader:'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`uniform float a;varying vec2 q;void main(){float d=length(q),e=smoothstep(1.,.5,d);
+  vec3 c=vec3(1.)*exp(-d*d*1500.)*.7+vec3(.86,.95,1.)*exp(-d*17.)*.8+vec3(.32,.45,.78)*exp(-d*5.)*.36;
+  c+=vec3(.55,.2,.3)*exp(-pow((d-.2)/.012,2.))*.05+vec3(.8,.9,1.)*(exp(-abs(q.x)*260.)*exp(-abs(q.y)*7.)*.3+exp(-abs(q.y)*320.)*exp(-abs(q.x)*11.)*.16);
+  c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5)-.5)/255.;gl_FragColor=vec4(max(c,0.)*e*a,1.);}`}));
+flare.renderOrder=5;S.add(flare);
 const MG=new THREE.Group();moon.rotation.z=.05;MG.add(moon);S.add(MG);
 const AG=new THREE.Group(),AT=new THREE.Group();AT.rotation.z=-.4;AT.add(mars);const marsSun=V(-.9,.16,.42).normalize();mars.material.uniforms.sun.value=marsSun;AG.add(AT);S.add(AG);
 
 const glow=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,255,255,.45)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
 const spr=(col,s)=>{const x=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:col,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));x.scale.setScalar(s);return x};
 
-const moonSat=satellite(R,MG,SUN,1,small,-2.6),marsSat=satellite(R,AG,marsSun,-1,small,-3),earthSat=satellite(R,EG,SUN,1,small,-2.1);
+const moonSat=satellite(R,MG,SUN,1,small,-2.6),marsSat=satellite(R,AG,marsSun,-1,small,-3),earthSat=satellite(R,EG,ES,1,small,-2.1);
 
 /* ---------- Concept thruster, cut open ---------- */
 const TG=new THREE.Group(),TR=new THREE.Group(),TB=new THREE.Group();S.add(TG);TG.add(TR);TR.add(TB);TB.rotation.z=-Math.PI/2;TB.position.x=-.35;
@@ -587,9 +604,9 @@ const TALL={hero:{earth:[.3,.34,.44]},about:{earth:[0,-1.72,1.1]},tech:{mira:[-.
 const bodies={earth:EG,moon:MG,mars:AG,mira:TG},secs=[...document.querySelectorAll('[data-scene]')];
 let keys=[],hw=1,hh=1,W=0,H=0;
 function measure(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();hh=10*Math.tan(10*rad);hw=hh*cam.aspect;tu.s.value=Math.min(1.4,H/800);
-  const tone={end:[1,0],geo:[1,1]};const lay=W<=760||W/H<=.8?TALL:WIDE;keys=[];
+  const tone={end:[1,1],geo:[1,1],earth:[0,.55]};const lay=W<=760||W/H<=.8?TALL:WIDE;keys=[];
   for(const s of secs){const t=s.getBoundingClientRect().top+scrollY,h=s.offsetHeight,L=lay[s.dataset.scene],st={};for(const b in bodies)st[b]=L[b]||HIDE[b];if(s.dataset.scene==='geo'&&lay===WIDE)st.earth=[.37,0,Math.min(.16,cam.aspect*.088)];
-    const a=h>H*1.25?t:t+h/2-H/2,z=h>H*1.25?t+h-H:a;const w=tone[s.dataset.scene]||[0,0];if(H<=500&&W<=960&&W>H){const n=s.dataset.scene,c=1-(66+H)/H,k=(H-66)/H/1.1;   // phone held sideways: whole planet beside the text, or none
+    const a=h>H*1.25?t:t+h/2-H/2,z=h>H*1.25?t+h-H:a;const w=tone[s.dataset.scene]||[0,1];if(H<=500&&W<=960&&W>H){const n=s.dataset.scene,c=1-(66+H)/H,k=(H-66)/H/1.1;   // phone held sideways: whole planet beside the text, or none
       const b={hero:'earth',earth:'earth',moon:'moon',mars:'mars'}[n];
       if(b)st[b]=[.56,c,k];else if(n==='end')st.earth=[.5,c,k*.94];else if(n==='geo')st.earth=[.5,c,k/6];
       else if(n==='tech')st.mira=[.5,c,.3];else{st.earth=HIDE.earth;st.mars=HIDE.mars}
@@ -655,7 +672,9 @@ const drop=()=>{if(drag){drag[2].classList.remove('grab');last=drag[1];drag=null
 /* ---------- Frame ---------- */
 const ease=x=>x*x*(3-2*x),lerp=(a,b,t)=>a+(b-a)*t;
 let marsT=0,prev=performance.now(),y0=scrollY,time=0;
-const techEl=$('tech'),sunBase=SUN.clone(),XA=V(1,0,0),TIP=24*rad-Math.asin(V(0,1,0).applyQuaternion(EF.quaternion).z);
+const techEl=$('tech'),NIGHT=V(.36,.36,-.86).normalize(),TIP=24*rad-Math.asin(V(0,1,0).applyQuaternion(EF.quaternion).z);
+EG.rotation.x=TIP;EG.updateMatrixWorld(true);
+const FACE=(()=>{const v=V(0,0,1).applyQuaternion(EF.getWorldQuaternion(new THREE.Quaternion()).invert());return Math.atan2(-v.z,v.x)-70*rad+sun0.lon})();   // India faces you when the page opens
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-prev)/1000,.05);prev=now;const go=calm?0:1;time+=dt*go;
   y0=calm?scrollY:lerp(y0,scrollY,1-Math.exp(-dt*9));
   let i=0;while(i<keys.length-1&&keys[i+1][0]<=y0)i++;const A=keys[i],B=keys[Math.min(i+1,keys.length-1)],k=B[0]>A[0]?ease(Math.min(1,Math.max(0,(y0-A[0])/(B[0]-A[0])))):0;
@@ -664,9 +683,10 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-prev)/10
   {const q=ease(Math.min(1,Math.max(0,(AG.position.x/hw-.62)/.5)));marsSun.set(lerp(-.9,-.6,q),lerp(.16,.25,q),lerp(.42,.7,q)).normalize()}
   if(!drag){turn[last]+=kick;kick*=Math.exp(-dt*2.5)}
   // satellites: fade in, tip the Earth so the GEO ring opens up, and slow the spin so orbits can be followed
-  sat.a.value=lerp(A[2][0],B[2][0],k);satTilt=lerp(A[2][1],B[2][1],k)*TIP;EG.rotation.x=satTilt;SUN.copy(sunBase).applyAxisAngle(XA,satTilt);
-  {const w=dt*go*lerp(.025,RATE,sat.a.value);spin+=w;sat.t.value=spin/7.2921e-5;satG.visible=sat.a.value>.01;satG.rotation.y=turn.earth}
-  eu.t.value=time;earth.rotation.y=-sun0.lon+spin+turn.earth;moon.rotation.y=time*.03+turn.moon-1.4;marsT=AG.visible?marsT+dt*go:0;mars.rotation.y=marsT*.02+turn.mars-.8;
+  sat.a.value=lerp(A[2][0],B[2][0],k);{const n=lerp(A[2][1],B[2][1],k),R0=EG.scale.x;ES.copy(SUN).lerp(NIGHT,n).normalize();air.material.uniforms.r.value=R0; // the second number says how far the Sun is behind the Earth
+   const f=1.004*R0/Math.hypot(ES.x,ES.y);flare.position.set(EG.position.x+ES.x*f,EG.position.y+ES.y*f,0);flare.scale.setScalar(R0*1.25);flare.material.uniforms.a.value=EG.visible?ease(Math.min(1,Math.max(0,-ES.z/.75))):0;flare.visible=flare.material.uniforms.a.value>.01}
+  {const w=dt*go*lerp(.01,RATE,sat.a.value);spin+=w;sat.t.value=spin/7.2921e-5;satG.visible=sat.a.value>.01;satG.rotation.y=turn.earth+FACE}
+  eu.t.value=time;eu.city.value=1-.6*sat.a.value;earth.rotation.y=-sun0.lon+spin+turn.earth+FACE;moon.rotation.y=time*.03+turn.moon-1.4;marsT=AG.visible?marsT+dt*go:0;mars.rotation.y=marsT*.02+turn.mars-.8;
   stars.rotation.y=time*.002+y0*.00002;stars.rotation.x=y0*.00004;
   for(const u in fade)eu[u].value+=(fade[u]-eu[u].value)*Math.min(1,dt*2);
   // engine: chemical (orange), then xenon (blue), then both as you scroll
