@@ -450,7 +450,7 @@ void main(){vec3 N=normalize(n);float l=dot(N,sun);
  vec3 c=mix(b,pow(d,vec3(1.18))*1.12,ok);                                   // still picture, until the clear-sky map has loaded
  c=mix(c,b*(1.-k.a)+pow(k.rgb,vec3(1.1))*1.12,hd*hb);
  float t=smoothstep(-.08,.3,l);
- vec3 lit=c*(.12+1.08*max(l,0.))*t;
+ vec3 lit=c*min(.12+1.7*max(l,0.),1.15)*t;
  lit+=c*vec3(.3,.12,.05)*smoothstep(-.1,.03,l)*(1.-smoothstep(.03,.25,l))*.35;
  float dark=1.-smoothstep(-.2,.06,l),cl=dot(k.rgb,Y)*hd*hb;
  float g=max(texture2D(night,u).r-.03,0.),h=max(texture2D(night,u,3.5).r-.03,0.);                 // the lights, and a soft bloom around them
@@ -596,11 +596,12 @@ const HIDE={earth:[0,-4.2,1.6],moon:[3,0,.7],mars:[3.4,0,1],mira:[3.2,0,.36]};
 const WIDE={hero:{earth:[.5,-.07,.8]},about:{earth:[0,-2.3,2]},tech:{mira:[.4,.02,.36]},earth:{earth:[.45,0,.68]},moon:{moon:[.46,0,.74]},mars:{mars:[.46,0,.74]},roadmap:{mars:[1.2,0,1.5]},careers:{},impact:{earth:[0,-2.5,2]},contact:{earth:[0,-1.72,.9]},end:{earth:[.4,0,.66]},geo:{earth:[.37,0,.17]}};
 const TALL={hero:{earth:[.3,.34,.44]},about:{earth:[0,-1.72,1.1]},tech:{mira:[-.15,.47,.14]},earth:{earth:[0,.4,.31]},moon:{moon:[0,.4,.34]},mars:{mars:[.25,.38,.44]},roadmap:{mars:[.3,-2.06,1.1]},careers:{},impact:{earth:[0,-1.85,1.1]},contact:{earth:[0,-1.5,.5]},end:{earth:[0,.4,.33]},geo:{earth:[0,.42,.062]}};
 const bodies={earth:EG,moon:MG,mars:AG,mira:TG},secs=[...document.querySelectorAll('[data-scene]')];
+const DUSK=.53;   // where the Sun stands: 0 is mostly day, .37 half day and half night, .53 a quarter day, 1 night
 let keys=[],hw=1,hh=1,W=0,H=0;
 function measure(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();hh=10*Math.tan(10*rad);hw=hh*cam.aspect;tu.s.value=Math.min(1.4,H/800);
-  const tone={end:[1,1],geo:[1,1],earth:[0,.55]};const lay=W<=760||W/H<=.8?TALL:WIDE;keys=[];
+  const tone={end:[1,DUSK],geo:[1,DUSK]};const lay=W<=760||W/H<=.8?TALL:WIDE;keys=[];
   for(const s of secs){const t=s.getBoundingClientRect().top+scrollY,h=s.offsetHeight,L=lay[s.dataset.scene],st={};for(const b in bodies)st[b]=L[b]||HIDE[b];if(s.dataset.scene==='geo'&&lay===WIDE)st.earth=[.37,0,Math.min(.16,cam.aspect*.088)];
-    const a=h>H*1.25?t:t+h/2-H/2,z=h>H*1.25?t+h-H:a;const w=tone[s.dataset.scene]||[0,1];if(H<=500&&W<=960&&W>H){const n=s.dataset.scene,c=1-(66+H)/H,k=(H-66)/H/1.1;   // phone held sideways: whole planet beside the text, or none
+    const a=h>H*1.25?t:t+h/2-H/2,z=h>H*1.25?t+h-H:a;const w=tone[s.dataset.scene]||[0,DUSK];if(H<=500&&W<=960&&W>H){const n=s.dataset.scene,c=1-(66+H)/H,k=(H-66)/H/1.1;   // phone held sideways: whole planet beside the text, or none
       const b={hero:'earth',earth:'earth',moon:'moon',mars:'mars'}[n];
       if(b)st[b]=[.56,c,k];else if(n==='end')st.earth=[.5,c,k*.94];else if(n==='geo')st.earth=[.5,c,k/6];
       else if(n==='tech')st.mira=[.5,c,.3];else{st.earth=HIDE.earth;st.mars=HIDE.mars}
@@ -669,7 +670,7 @@ const ease=x=>x*x*(3-2*x),lerp=(a,b,t)=>a+(b-a)*t;
 let marsT=0,prev=performance.now(),y0=scrollY,time=0;
 const techEl=$('tech'),NIGHT=V(.36,.36,-.86).normalize(),TIP=24*rad-Math.asin(V(0,1,0).applyQuaternion(EF.quaternion).z);
 EG.rotation.x=TIP;EG.updateMatrixWorld(true);
-const FACE=(()=>{const v=V(0,0,1).applyQuaternion(EF.getWorldQuaternion(new THREE.Quaternion()).invert());return Math.atan2(-v.z,v.x)-70*rad+sun0.lon})();   // India faces you when the page opens
+const FACE=(()=>{const v=V(0,0,1).applyQuaternion(EF.getWorldQuaternion(new THREE.Quaternion()).invert());return Math.atan2(-v.z,v.x)-80*rad+sun0.lon})();   // India faces you when the page opens
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-prev)/1000,.05);prev=now;const go=calm?0:1;time+=dt*go;
   y0=calm?scrollY:lerp(y0,scrollY,1-Math.exp(-dt*9));
   let i=0;while(i<keys.length-1&&keys[i+1][0]<=y0)i++;const A=keys[i],B=keys[Math.min(i+1,keys.length-1)],k=B[0]>A[0]?ease(Math.min(1,Math.max(0,(y0-A[0])/(B[0]-A[0])))):0;
