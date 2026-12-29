@@ -546,13 +546,26 @@ function dayMask(i){const c=canvas(MW,MH),g=c.getContext('2d',{willReadFrequentl
   g.putImageData(d,0,0);return{mask:c,miss:miss/all}}
 function blend(day,mask,fill,W){const H=W/2,o=canvas(W,H),g=o.getContext('2d'),t=canvas(W,H),q=t.getContext('2d');
   g.drawImage(fill,0,0,W,H);q.drawImage(day,0,0,W,H);q.globalCompositeOperation='destination-in';q.imageSmoothingQuality='high';q.drawImage(mask,0,0,W,H);g.drawImage(t,0,0);t.width=t.height=0;return o}
+// Each satellite pass sees a hazy white streak where the sea mirrors the Sun. A twin satellite passes in between, so its streaks fall elsewhere:
+// where the darkest spots of picture a are brighter than those of its twin b, that is glare, and the darker of the two is used.
+function deglare(a,b,W){const n=MW*MH,small=i=>{const g=canvas(MW,MH).getContext('2d',{willReadFrequently:true});g.drawImage(i,0,0,MW,MH);return g.getImageData(0,0,MW,MH)};
+  const run=(s,R,dx,min)=>{const o=new Float32Array(n);for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){let t=min?999:0;for(let q=-R;q<=R;q++){const v=dx?s[y*MW+(x+q+MW)%MW]:s[Math.min(MH-1,Math.max(0,y+q))*MW+x];t=min?Math.min(t,v):t+v}o[y*MW+x]=min?t:t/(2*R+1)}return o};
+  const floor=d=>{const l=new Float32Array(n);for(let k=0;k<n;k++)l[k]=(d.data[k*4]+d.data[k*4+1]+d.data[k*4+2])/3;return run(run(l,2,1,1),2,0,1)};
+  const A=small(a),fa=floor(A),fb=floor(small(b));let m=new Float32Array(n);
+  for(let k=0;k<n;k++){const y=k/MW|0;m[k]=fb[k]>3&&y>50&&y<206?Math.min(30,Math.max(0,fa[k]-fb[k])):0}
+  m=run(run(m,4,1),4,0);
+  for(let k=0;k<n;k++){const t=Math.min(1,Math.max(0,(m[k]-1.5)/5));A.data[k*4+3]=255*t*t*(3-2*t)}
+  const mask=canvas(MW,MH);mask.getContext('2d').putImageData(A,0,0);
+  const H=W/2,o=canvas(W,H),g=o.getContext('2d'),t=canvas(W,H),q=t.getContext('2d');g.drawImage(a,0,0,W,H);q.imageSmoothingQuality='high';q.drawImage(a,0,0,W,H);
+  q.globalCompositeOperation='darken';q.drawImage(b,0,0,W,H);q.globalCompositeOperation='destination-in';q.drawImage(mask,0,0,W,H);g.drawImage(t,0,0);t.width=t.height=0;return o}
 async function loadEarth(){const W=small?2048:4096,sat='VIIRS_NOAA20_CorrectedReflectance_TrueColor',month=new Date().getUTCMonth();
   const base=img(gibs('BlueMarble_NextGeneration',W)).catch(()=>img('https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-blue-marble.jpg')).then(i=>{eu.base.value=toTex(i);fade.hb=1}).catch(()=>{});
   const night=img(gibs('VIIRS_Black_Marble',W,'2016-01-01')).then(i=>{eu.night.value=toTex(i);fade.hn=1}).catch(()=>{});
   const fill=img(gibs(sat,W,month>2&&month<9?'2025-12-21':'2025-06-21')).catch(()=>null);
   let best=null; // the newest day with no missing passes, or else the most complete of the last five
   for(let k=1;k<6;k++){const s=new Date(Date.now()-k*864e5).toISOString().slice(0,10);
-    try{const i=await img(gibs(sat,W,s)),m=dayMask(i);if(!best||m.miss<best.miss)best={i,...m};if(best.miss<.004)break}catch{}}
+    try{const i=await img(gibs(sat,W,s)),m=dayMask(i);if(!best||m.miss<best.miss)best={i,s,...m};if(best.miss<.004)break}catch{}}
+  if(best)try{best.i=deglare(best.i,await img(gibs(sat.replace('NOAA20','NOAA21'),W/2,best.s)),W)}catch{}
   const f=await fill,pic=best?f?blend(best.i,best.mask,f,W):best.i:f;
   if(pic){eu.day.value=toTex(pic);fade.hd=1}
   await Promise.all([base,night])}
