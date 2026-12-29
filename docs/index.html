@@ -611,6 +611,7 @@ function measure(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);cam.aspect=W/
       if(b)st[b]=[.56,c,k];else if(n==='end')st.earth=[.5,c,k*.94];else if(n==='geo')st.earth=[.5,c,k/6];
       else if(n==='tech')st.mira=[.5,c,.3];else{st.earth=HIDE.earth;st.mars=HIDE.mars}
       if(n==='mars')st.moon=[.56,2.8,k];if(n==='roadmap')st.mars=[.56,2.8,k]}
+    if(W>H&&['hero','earth'].includes(s.dataset.scene)){const[x,y,r]=st.earth;if(Math.abs(x)<.7)st.earth=[x,y,Math.min(r,(1-Math.abs(x))*cam.aspect*.95)]}   // never cut off at the side
     if(W<=760&&H>W){phoneKeys(s,t,h,a,z,st,w);continue}
     keys.push([Math.max(0,a),st,w]);if(z>a)keys.push([z,st,w])}}
 // How much room each planet leaves for its satellite, where the whole planet shows
