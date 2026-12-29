@@ -435,16 +435,17 @@ const eu={day:{value:blank},base:{value:blank},night:{value:blank},hd:{value:0},
 // They drift over the ground, and two overlapping copies bend slowly along the winds so the pattern keeps changing.
 const earth=planet(eu,`uniform sampler2D day,base,night;uniform vec3 sun;uniform float hd,hb,hn,t;varying vec2 u;varying vec3 n,p;
 const vec3 Y=vec3(.3,.55,.15);
-vec4 sky(vec2 q){vec3 d=texture2D(day,q).rgb;float x=dot(d,Y)-dot(texture2D(base,q).rgb,Y)*1.1;return vec4(d,smoothstep(.025,.24,x));}
+vec4 sky(vec2 q){vec3 d=texture2D(day,q).rgb;float g=dot(d,Y),s=dot(texture2D(base,q).rgb,Y),a=clamp((g-s*1.15-.03)/max(.8-s,.3),0.,1.);
+ return vec4(vec3(.98,.99,1.)*max(g-s*(1.-a),0.)*smoothstep(0.,.06,a),a);} // the cloud's own light, without the colour of the ground it was over
 vec4 clouds(){float y=(u.y-.5)*3.14159,x=u.x*6.28318;
- vec2 wind=vec2(-cos(y*4.)*.5+.6*sin(x*3.+y*7.)*cos(y*5.),.8*cos(x*4.-y*6.)*cos(y))*.0035*cos(y),q=u-vec2(t*.0026,0.);
+ vec2 wind=vec2(-cos(y*4.)*.5+.6*sin(x*3.+y*7.)*cos(y*5.),.8*cos(x*4.-y*6.)*cos(y))*.002*cos(y),q=u-vec2(t*.0014,0.);
  float a=fract(t/36.),b=fract(t/36.+.5);return mix(sky(q-wind*(a*2.-1.)),sky(q-wind*(b*2.-1.)),abs(a*2.-1.));}
 void main(){vec3 N=normalize(n);float l=dot(N,sun);
  vec3 d=texture2D(day,u).rgb,b=mix(vec3(.004,.016,.05),texture2D(base,u).rgb*1.25,hb);
  float ok=smoothstep(.004,.07,max(d.r,max(d.g,d.b)))*hd;
  vec4 k=clouds();
  vec3 c=mix(b,pow(d,vec3(1.18))*1.12,ok);                                   // still picture, until the clear-sky map has loaded
- c=mix(c,mix(b,pow(k.rgb,vec3(1.1))*1.12,k.a),hd*hb);
+ c=mix(c,b*(1.-k.a)+pow(k.rgb,vec3(1.1))*1.12,hd*hb);
  float t=smoothstep(-.08,.3,l);
  vec3 lit=c*(.12+1.08*max(l,0.))*t;
  lit+=c*vec3(.3,.12,.05)*smoothstep(-.1,.03,l)*(1.-smoothstep(.03,.25,l))*.5;
