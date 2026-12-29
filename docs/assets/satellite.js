@@ -63,19 +63,23 @@ function model(env){const G=new THREE.Group(),std=(o)=>new THREE.MeshStandardMat
   return G}
 
 // One satellite on a slow orbit. planet: the group it circles; sun: direction of the sunlight; side: 1 or -1 mirrors its path and pose
-export function satellite(R,planet,sun,side,small){const S=new THREE.Scene(),env=surroundings(R),craft=model(env),L=new THREE.DirectionalLight(0xfff3e4,8),fill=new THREE.HemisphereLight(0xffffff,0x000000,0);
+export function satellite(R,planet,sun,side,small,start){const S=new THREE.Scene(),env=surroundings(R),craft=model(env),L=new THREE.DirectionalLight(0xfff3e4,8);
   R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
   L.castShadow=true;L.shadow.mapSize.set(1024,1024);L.shadow.bias=-.0006;L.shadow.normalBias=.004;S.add(craft,L,L.target);
-  const size=(small?.11:.085)/6.8,RO=1.12,tilt=.45,lean=side*(small?.9:.6),X=V(Math.cos(lean),Math.sin(lean),0),Y=V(-Math.sin(lean)*Math.sin(tilt),Math.cos(lean)*Math.sin(tilt),-Math.cos(tilt)),pos=V(),d=V();
+  const size=(small?.11:.085)/6.8,RO=1.2,tilt=.6,flat=RO*Math.sin(tilt),X=V(),Y=V(),pos=V(),d=V();
+  // Lean the orbit so its widest point stays on screen: room = distance from the planet's centre to the screen edge, in planet radii
+  const fit=room=>{const w=Math.min(1.14,room-.1),c=Math.sqrt(THREE.MathUtils.clamp((w*w-flat*flat)/(RO*RO-flat*flat),0,1)),n=side*Math.sqrt(1-c*c);
+    X.set(c,n,0);Y.set(-n*Math.sin(tilt),c*Math.sin(tilt),-Math.cos(tilt))};fit(1.2);
   const mats=new Set;craft.traverse(o=>o.material&&mats.add(o.material));mats.forEach(m=>m.userData.k=m.envMapIntensity);
-  let t=0,a=-2.1;
-  return(dt,cam,show)=>{if(!planet.visible||show<.01){t=0;a=-2.1;return}
-    t+=dt;a+=dt*.085*(1+1.8*THREE.MathUtils.smoothstep(Math.sin(a),0,.4));   // quicker while it is behind the planet
-    const r=planet.scale.x;pos.copy(X).multiplyScalar(Math.cos(a)*RO*side).addScaledVector(Y,Math.sin(a)*RO);
+  // t is seconds on one steady clock, so the satellite keeps moving while it is off screen and never starts again
+  const draw=(t,cam,show)=>{if(!planet.visible||show<.01)return;
+    const a=start+t*.13,r=planet.scale.x;pos.copy(X).multiplyScalar(Math.cos(a)*RO*side).addScaledVector(Y,Math.sin(a)*RO);
     // sunlight goes out while the planet stands between the Sun and the satellite
     const along=pos.dot(sun),off=d.copy(pos).addScaledVector(sun,-along).length(),lit=along>0?1:THREE.MathUtils.smoothstep(off,.96,1.04);
-    craft.position.copy(planet.position).addScaledVector(pos,r);craft.scale.setScalar(size*r*show);
-    craft.rotation.set(.42+.05*Math.sin(t*.11),side*.55+.06*Math.sin(t*.07),side*(-.42)+t*.004*side);
-    L.intensity=8*lit;mats.forEach(m=>{m.envMapIntensity=m.userData.k*(.12+.88*lit)});
-    const s=size*r*4;L.target.position.copy(craft.position);L.position.copy(craft.position).addScaledVector(sun,s*3);const c=L.shadow.camera;c.left=c.bottom=-s;c.right=c.top=s;c.near=s;c.far=s*5;c.updateProjectionMatrix();
-    const tone=R.toneMapping,clear=R.autoClear;R.toneMapping=THREE.ACESFilmicToneMapping;R.autoClear=false;R.render(S,cam);R.toneMapping=tone;R.autoClear=clear}}
+    const k=size*Math.min(r,1.4)*show;craft.position.copy(planet.position).addScaledVector(pos,r);craft.scale.setScalar(k);
+    {const p=craft.position,q=1-p.z/cam.position.z;p.x*=q;p.y*=q}   // cancel the lens spread, so a near pass cannot drift off the screen
+    craft.rotation.set(.42+.05*Math.sin(t*.11),side*.55+.06*Math.sin(t*.07),side*(-.42)+.05*Math.sin(t*.05));
+    L.intensity=8*(.2+.8*lit);mats.forEach(m=>{m.envMapIntensity=m.userData.k*(.45+.55*lit)});
+    const s=k*4;L.target.position.copy(craft.position);L.position.copy(craft.position).addScaledVector(sun,s*3);const c=L.shadow.camera;c.left=c.bottom=-s;c.right=c.top=s;c.near=s;c.far=s*5;c.updateProjectionMatrix();
+    const tone=R.toneMapping,clear=R.autoClear;R.toneMapping=THREE.ACESFilmicToneMapping;R.autoClear=false;R.render(S,cam);R.toneMapping=tone;R.autoClear=clear};
+  draw.fit=fit;return draw}
