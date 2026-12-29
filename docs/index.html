@@ -407,6 +407,7 @@ tick();setInterval(tick,1000);
 
 /* ---------- Stage ---------- */
 const R=new THREE.WebGLRenderer({canvas:$('space'),antialias:true,powerPreference:'high-performance'});
+for(const e of ['lost','restored'])$('space').addEventListener('webglcontext'+e,()=>{$('space').style.visibility=e==='lost'?'hidden':''}); // if the graphics chip gives up, keep the page black instead of white
 R.setPixelRatio(Math.min(devicePixelRatio,small?1.75:2));
 R.toneMapping=THREE.NoToneMapping;
 const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(20,1,.1,500);cam.position.z=10;
